@@ -28,6 +28,7 @@ timi/
 │   ├── go.mod                  # Integration dependencies isolated here
 │   ├── timi_mongo_test.go     # MongoDB integration tests
 │   ├── timi_sqlite_test.go    # SQLite string scan tests (database/sql + mattn/go-sqlite3)
+│   ├── timi_turso_test.go     # Turso embedded-engine tests (database/sql + tursogo)
 │   └── timi_gorm_test.go      # SQL database tests (MariaDB, PostgreSQL, SQLite)
 ├── mongodb/                    # MongoDB utilities workspace
 │   ├── go.mod                  # MongoDB driver dependencies
@@ -138,7 +139,11 @@ func main() {
 
 `timi.Time.Scan` accepts `time.Time`, `nil`, `string`, and `[]byte` driver values. String values are parsed as RFC3339/RFC3339Nano or the SQLite timestamp formats (`YYYY-MM-DD HH:MM:SS[.fraction][Z|±hh:mm]`, `YYYY-MM-DD HH:MM`, `YYYY-MM-DD`) and are always normalized to UTC. This covers SQLite `TEXT` columns and bare datetime expressions like `datetime('now')`, and also fixes MySQL drivers running with `parseTime=false` (which return `[]byte`).
 
+`timi.Time.Value` returns the timestamp as a **string** in `timi.SQLTimeFormat` — `"2006-01-02 15:04:05.999999999-07:00"`, mattn/go-sqlite3's canonical storage layout, always rendered in UTC (`+00:00`). This is deliberate: SQLite drivers serialize `time.Time` arguments differently (mattn writes `SQLTimeFormat`, Turso's `tursogo` writes RFC3339Nano), so binding a `time.Time` produces different bytes per driver and silently breaks equality, ordering, and partial-index predicates. Because `timi.Time` emits text, every driver stores byte-identical values, and `Scan` parses all the layouts both drivers read back — values written by one engine are matched by queries bound through the other.
+
 SQLite INTEGER (unixepoch) and REAL (Julian day) storage are **not** supported — `Scan` returns an error rather than guessing units. Store datetimes as ISO8601 strings, as SQLite recommends.
+
+On engines with real date/time column types, declare `timi` columns as `TEXT`/`VARCHAR(40)`. PostgreSQL also accepts the format directly in `TIMESTAMP`/`TIMESTAMPTZ` columns. MariaDB/MySQL strict mode **rejects** zone-offset suffixes in `DATETIME` literals (`ERROR 1292`), so `VARCHAR` is required there.
 
 ### **MongoDB BSON Support (mongodb/ workspace)**
 
@@ -267,6 +272,7 @@ cd mongodb && go test -v
   - SQLite with nanosecond precision
   - CRUD operations, queries, edge cases
   - `timi_sqlite_test.go`: direct `database/sql` coverage of TEXT-column and expression string scans, NULL/empty handling, and numeric rejection
+  - `timi_turso_test.go`: Turso embedded-engine coverage of the canonical wire format, sentinel literal equality, ordering, NULLs, and turso↔mattn byte compatibility on a shared database file
 
 - **MongoDB** (`timi_mongo_test.go`):
   - BSON marshaling/unmarshaling
@@ -401,6 +407,7 @@ docker compose down
 ```go
 type Time sql.NullTime
 var NilTime = Time{Time: time.Time{}, Valid: false}
+const SQLTimeFormat = "2006-01-02 15:04:05.999999999-07:00" // canonical SQL wire format emitted by Value
 ```
 
 ### **Creation Functions**
@@ -460,7 +467,7 @@ func (t *Time) UnmarshalText(data []byte) error
 
 // SQL support
 func (t *Time) Scan(value interface{}) error // accepts time.Time, nil, string, []byte
-func (t Time) Value() (driver.Value, error)
+func (t Time) Value() (driver.Value, error)  // emits canonical SQLTimeFormat text
 ```
 
 ### **MongoDB BSON Helpers** (`mongodb/` workspace)

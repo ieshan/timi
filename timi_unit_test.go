@@ -143,6 +143,55 @@ func TestTime_Scan(t *testing.T) {
 	}
 }
 
+func TestTime_Value(t *testing.T) {
+	t.Run("null", func(t *testing.T) {
+		v, err := NilTime.Value()
+		if err != nil {
+			t.Fatalf("Unexpected error: %v", err)
+		}
+		if v != nil {
+			t.Fatalf("Expected nil driver value, got %v", v)
+		}
+	})
+
+	testCases := []struct {
+		name     string
+		input    Time
+		expected string
+	}{
+		{"utc", Date(2024, time.January, 15, 10, 30, 45, 123456000, time.UTC), "2024-01-15 10:30:45.123456+00:00"},
+		{"utc nanos", Date(2024, time.January, 15, 10, 30, 45, 123456789, time.UTC), "2024-01-15 10:30:45.123456789+00:00"},
+		{"no fraction", Date(2024, time.January, 15, 10, 30, 45, 0, time.UTC), "2024-01-15 10:30:45+00:00"},
+		{"zero valid", Time{Time: time.Time{}, Valid: true}, "0001-01-01 00:00:00+00:00"},
+		{"est input", Time{Time: time.Date(2024, 1, 15, 10, 30, 45, 0, time.FixedZone("EST", -5*3600)), Valid: true}, "2024-01-15 15:30:45+00:00"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			v, err := tc.input.Value()
+			if err != nil {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+			s, ok := v.(string)
+			if !ok {
+				t.Fatalf("Expected string driver value, got %T (%v)", v, v)
+			}
+			if s != tc.expected {
+				t.Fatalf("Expected %q, got %q", tc.expected, s)
+			}
+
+			// The emitted format must round-trip through Scan.
+			var scanned Time
+			if err := scanned.Scan(s); err != nil {
+				t.Fatalf("Scan(%q) failed: %v", s, err)
+			}
+			if !scanned.Time.Equal(tc.input.Time) {
+				t.Fatalf("Round trip mismatch: expected %v, got %v", tc.input.Time, scanned.Time)
+			}
+		})
+	}
+}
+
 func TestParseTime(t *testing.T) {
 	t.Run("valid", func(t *testing.T) {
 		parsed, err := ParseTime("2024-01-15 10:30:45")

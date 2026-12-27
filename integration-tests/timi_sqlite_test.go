@@ -14,7 +14,7 @@ func TestSQLiteStringScan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to open SQLite: %v", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 
 	t.Run("TextColumnFormats", func(t *testing.T) {

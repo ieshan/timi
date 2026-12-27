@@ -209,6 +209,16 @@ func (t Time) UnixNano() int64 {
 	return t.Time.UnixNano()
 }
 
+// SQLTimeFormat is the canonical text layout Value emits for SQL driver
+// values. It matches mattn/go-sqlite3's primary timestamp layout
+// (SQLiteTimestampFormats[0]), so a stored value is byte-identical to what
+// that driver writes for the same instant and stays consistent across
+// SQLite-family drivers that would otherwise serialize time.Time
+// differently. All timi times are UTC, so the offset is always "+00:00".
+// Scan accepts this layout (via the "Z07:00" variant below, which also
+// parses "Z") plus every other format the drivers produce.
+const SQLTimeFormat = "2006-01-02 15:04:05.999999999-07:00"
+
 // timeScanLayouts lists the string formats accepted by Scan. It covers
 // RFC3339 plus the timestamp formats used by SQLite drivers (mirroring
 // mattn/go-sqlite3's SQLiteTimestampFormats).
@@ -256,8 +266,21 @@ func (t *Time) Scan(value interface{}) (err error) {
 	return
 }
 
+// Value implements driver.Valuer. It returns the timestamp as a string in
+// SQLTimeFormat — canonical UTC text — rather than a time.Time. SQLite
+// drivers serialize time.Time differently (mattn/go-sqlite3 writes
+// SQLTimeFormat, turso writes RFC3339Nano), so binding time.Time produces
+// different bytes per driver and silently breaks equality/ordering
+// comparisons and partial-index predicates. A string is bound identically
+// by every driver. On engines with real date/time column types, declare
+// timi columns as VARCHAR/TEXT — PostgreSQL also accepts the format in
+// TIMESTAMP columns, but MariaDB in strict mode rejects offset suffixes in
+// DATETIME literals.
 func (t Time) Value() (driver.Value, error) {
-	return sql.NullTime(t).Value()
+	if !t.Valid {
+		return nil, nil
+	}
+	return t.Time.UTC().Format(SQLTimeFormat), nil
 }
 
 func (t Time) MarshalJSON() ([]byte, error) {

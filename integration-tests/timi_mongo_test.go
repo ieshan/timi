@@ -22,7 +22,7 @@ func TestMongo(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Error connecting to MongoDB: %v", err)
 	}
-	defer client.Disconnect(ctx)
+	defer func() { _ = client.Disconnect(ctx) }()
 
 	db := client.Database("timi_test")
 	col := db.Collection("timi_comprehensive_test")
@@ -87,7 +87,7 @@ type TimeTestDoc struct {
 
 func testBasicBSONRoundTrip(t *testing.T, ctx context.Context, col *mongo.Collection) {
 	// Clean collection before test
-	col.Drop(ctx)
+	_ = col.Drop(ctx)
 
 	// Note: BSON Date type only supports millisecond precision, not nanoseconds
 	testTime := timi.Date(2024, time.January, 15, 10, 30, 45, 123000000, time.UTC) // Use only milliseconds
@@ -133,7 +133,7 @@ func testBasicBSONRoundTrip(t *testing.T, ctx context.Context, col *mongo.Collec
 
 func testEdgeCaseTimeValues(t *testing.T, ctx context.Context, col *mongo.Collection) {
 	// Clean collection before test
-	col.Drop(ctx)
+	_ = col.Drop(ctx)
 
 	testCases := []struct {
 		name string
@@ -369,7 +369,7 @@ func testMongoDBQueries(t *testing.T, ctx context.Context, col *mongo.Collection
 	// Use a unique collection with timestamp for this test to avoid contamination
 	collectionName := fmt.Sprintf("timi_query_test_%d", time.Now().UnixNano())
 	queryCol := col.Database().Collection(collectionName)
-	defer queryCol.Drop(ctx)
+	defer func() { _ = queryCol.Drop(ctx) }()
 
 	// Insert test data
 	docs := []TimeTestDoc{
@@ -445,7 +445,7 @@ func testMongoDBQueries(t *testing.T, ctx context.Context, col *mongo.Collection
 			if err != nil {
 				t.Fatalf("Query %s failed: %v", tc.name, err)
 			}
-			defer cursor.Close(ctx)
+			defer func() { _ = cursor.Close(ctx) }()
 
 			var results []TimeTestDoc
 			err = cursor.All(ctx, &results)
@@ -492,7 +492,7 @@ func testMongoDBQueries(t *testing.T, ctx context.Context, col *mongo.Collection
 		if err != nil {
 			t.Fatalf("Sort query failed: %v", err)
 		}
-		defer cursor.Close(ctx)
+		defer func() { _ = cursor.Close(ctx) }()
 
 		var results []TimeTestDoc
 		err = cursor.All(ctx, &results)
@@ -562,7 +562,7 @@ func testNullValueHandling(t *testing.T, ctx context.Context, col *mongo.Collect
 
 func testUnixTimestamps(t *testing.T, ctx context.Context, col *mongo.Collection) {
 	// Clean collection before test
-	col.Drop(ctx)
+	_ = col.Drop(ctx)
 
 	// Use millisecond precision for BSON compatibility
 	testTime := timi.Date(2024, time.January, 15, 12, 30, 45, 123000000, time.UTC)
@@ -668,7 +668,7 @@ func testMongoDBOperations(t *testing.T, ctx context.Context, col *mongo.Collect
 	// Use a unique collection with timestamp for this test to avoid contamination
 	collectionName := fmt.Sprintf("timi_operations_test_%d", time.Now().UnixNano())
 	opsCol := col.Database().Collection(collectionName)
-	defer opsCol.Drop(ctx)
+	defer func() { _ = opsCol.Drop(ctx) }()
 
 	baseTime := timi.Date(2024, time.January, 15, 12, 0, 0, 0, time.UTC)
 
@@ -756,7 +756,7 @@ func testMongoDBOperations(t *testing.T, ctx context.Context, col *mongo.Collect
 	if err != nil {
 		t.Fatalf("Failed to run aggregation: %v", err)
 	}
-	defer cursor.Close(ctx)
+	defer func() { _ = cursor.Close(ctx) }()
 
 	var aggregationResult struct {
 		Count   int       `bson:"count"`

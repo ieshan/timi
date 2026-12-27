@@ -71,7 +71,7 @@ func TestBSONHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TimiBSONWrapper UnmarshalBSONValue failed: %v", err)
 	}
-	if !newWrapper.Time.Equal(ti) {
+	if !newWrapper.Equal(ti) {
 		t.Fatalf("Wrapper round trip failed: expected %v, got %v", ti, newWrapper.Time)
 	}
 
@@ -91,7 +91,7 @@ func TestBSONHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TimiBSONWrapper UnmarshalBSONValue with null failed: %v", err)
 	}
-	if !nullNewWrapper.Time.IsNull() {
+	if !nullNewWrapper.IsNull() {
 		t.Fatalf("Wrapper with null time should be null after round trip")
 	}
 }

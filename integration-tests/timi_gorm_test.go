@@ -41,14 +41,18 @@ func TestMySQL(t *testing.T) {
 		name:       "MySQL",
 		setupDSN:   "root:password@tcp(mariadb:3306)/?charset=utf8mb4&parseTime=True&loc=UTC",
 		connectDSN: "root:password@tcp(mariadb:3306)/timi_test?charset=utf8mb4&parseTime=True&loc=UTC",
+		// timi.Time.Value emits canonical UTC text (timi.SQLTimeFormat,
+		// "...+00:00"). MariaDB/MySQL strict mode rejects zone offsets in
+		// DATETIME literals, so timi columns are declared as VARCHAR — the
+		// same text-storage contract SQLite uses.
 		createTableSQL: `
 			CREATE TABLE IF NOT EXISTS timi_test (
 				id BIGINT NOT NULL AUTO_INCREMENT,
 				name VARCHAR(255) NOT NULL,
-				time_field DATETIME(6) NOT NULL,
-				null_time DATETIME(6) DEFAULT NULL,
-				created_at DATETIME(6) DEFAULT NULL,
-				updated_at DATETIME(6) DEFAULT NULL,
+				time_field VARCHAR(40) NOT NULL,
+				null_time VARCHAR(40) DEFAULT NULL,
+				created_at VARCHAR(40) DEFAULT NULL,
+				updated_at VARCHAR(40) DEFAULT NULL,
 				PRIMARY KEY (id)
 			) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`,
 		setupFunc: func(db *gorm.DB) error {
@@ -156,13 +160,13 @@ func testDatabase(t *testing.T, config dbConfig, setupDBFunc, connectDBFunc func
 	if err != nil {
 		t.Fatalf("%s DB connection error: %v", config.name, err)
 	}
-	defer sqlDB.Close()
+	defer func() { _ = sqlDB.Close() }()
 
 	// Cleanup
 	defer func() {
 		if config.cleanupFunc != nil {
-			if err := config.cleanupFunc(db); err != nil {
-				t.Logf("Warning: %s cleanup failed: %v", config.name, err)
+			if cerr := config.cleanupFunc(db); cerr != nil {
+				t.Logf("Warning: %s cleanup failed: %v", config.name, cerr)
 			}
 		}
 	}()

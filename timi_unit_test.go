@@ -214,3 +214,65 @@ func TestParseTime(t *testing.T) {
 		}
 	})
 }
+
+func TestFromTime(t *testing.T) {
+	t.Run("utc", func(t *testing.T) {
+		src := time.Date(2024, time.January, 15, 10, 30, 45, 123456789, time.UTC)
+		got := FromTime(src)
+		if !got.Valid {
+			t.Fatalf("Expected valid Time, got null")
+		}
+		if !got.Time.Equal(src) {
+			t.Fatalf("Expected %v, got %v", src, got.Time)
+		}
+	})
+
+	t.Run("non-UTC normalized to UTC", func(t *testing.T) {
+		src := time.Date(2024, time.January, 15, 10, 30, 45, 0, time.FixedZone("EST", -5*3600))
+		got := FromTime(src)
+		if !got.Valid {
+			t.Fatalf("Expected valid Time, got null")
+		}
+		if got.Time.Location() != time.UTC {
+			t.Fatalf("Expected UTC location, got %v", got.Time.Location())
+		}
+		if !got.Time.Equal(src) {
+			t.Fatalf("Expected instant %v, got %v", src, got.Time)
+		}
+	})
+
+	t.Run("zero is null", func(t *testing.T) {
+		if got := FromTime(time.Time{}); got.Valid {
+			t.Fatalf("Expected null Time for zero input, got valid %v", got.Time)
+		}
+	})
+}
+
+func TestFromTimePtr(t *testing.T) {
+	t.Run("nil is null", func(t *testing.T) {
+		if got := FromTimePtr(nil); got.Valid {
+			t.Fatalf("Expected null Time for nil input, got valid %v", got.Time)
+		}
+	})
+
+	t.Run("zero is null", func(t *testing.T) {
+		src := time.Time{}
+		if got := FromTimePtr(&src); got.Valid {
+			t.Fatalf("Expected null Time for zero input, got valid %v", got.Time)
+		}
+	})
+
+	t.Run("non-zero normalized to UTC", func(t *testing.T) {
+		src := time.Date(2024, time.January, 15, 10, 30, 45, 0, time.FixedZone("EST", -5*3600))
+		got := FromTimePtr(&src)
+		if !got.Valid {
+			t.Fatalf("Expected valid Time, got null")
+		}
+		if got.Time.Location() != time.UTC {
+			t.Fatalf("Expected UTC location, got %v", got.Time.Location())
+		}
+		if !got.Time.Equal(src) {
+			t.Fatalf("Expected instant %v, got %v", src, got.Time)
+		}
+	})
+}

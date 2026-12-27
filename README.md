@@ -416,6 +416,8 @@ const SQLTimeFormat = "2006-01-02 15:04:05.999999999-07:00" // canonical SQL wir
 func Now() Time
 func Date(year int, month time.Month, day, hour, min, sec, nsec int, loc *time.Location) Time
 func ParseTime(s string) (Time, error) // accepts the same string formats as Scan
+func FromTime(t time.Time) Time        // wraps t as UTC; zero time is null
+func FromTimePtr(t *time.Time) Time    // wraps *t as UTC; nil or zero is null
 ```
 
 ### **Key Methods**

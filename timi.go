@@ -336,3 +336,19 @@ func ParseTime(s string) (Time, error) {
 	}
 	return Time{Time: parsed.UTC(), Valid: true}, nil
 }
+
+// FromTime wraps t as a Time, normalized to UTC; the zero time produces a
+// null (invalid) value. To represent a real year-1 timestamp, use Date or a
+// struct literal with Valid set explicitly.
+func FromTime(t time.Time) Time {
+	return Time{Time: t.UTC(), Valid: !t.IsZero()}
+}
+
+// FromTimePtr wraps *t as a Time, normalized to UTC; a nil pointer or zero
+// time produces a null (invalid) value.
+func FromTimePtr(t *time.Time) Time {
+	if t == nil {
+		return NilTime
+	}
+	return FromTime(*t)
+}
